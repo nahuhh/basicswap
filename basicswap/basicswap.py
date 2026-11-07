@@ -3697,7 +3697,6 @@ class BasicSwap(BaseApp, BSXNetwork, Onion, UIApp):
         coin_to = Coins(offer.coin_to)
 
         reverse_bid: bool = self.is_reverse_ads_bid(offer.coin_from, offer.coin_to)
-        ci_from = self.ci(offer.coin_to if reverse_bid else offer.coin_from)
         ci_to = self.ci(offer.coin_from if reverse_bid else offer.coin_to)
 
         if offer.swap_type == SwapTypes.EVM_XMR_SWAP:
@@ -3717,15 +3716,9 @@ class BasicSwap(BaseApp, BSXNetwork, Onion, UIApp):
                 and bid.xmr_a_lock_tx.chain_height
             ):
                 if not bid.xmr_b_lock_tx or not bid.xmr_b_lock_tx.txid:
-                    chain_a_block_header = ci_from.getBlockHeaderFromHeight(
-                        bid.xmr_a_lock_tx.chain_height
-                    )
-                    chain_b_block_header = ci_to.getBlockHeaderAt(
-                        chain_a_block_header["time"]
-                    )
                     dest_script = ci_to.getPkDest(xmr_swap.pkbs)
                     self.setLastHeightCheckedStart(
-                        ci_to.coin_type(), chain_b_block_header["height"], cursor
+                        ci_to.coin_type(), bid.chain_b_height_start, cursor
                     )
                     self.addWatchedScript(
                         ci_to.coin_type(),
@@ -3758,16 +3751,9 @@ class BasicSwap(BaseApp, BSXNetwork, Onion, UIApp):
                 and bid.participate_tx
                 and bid.participate_tx.txid is None
             ):
-                if bid.initiate_tx and bid.initiate_tx.chain_height:
-                    chain_a_block_header = ci_from.getBlockHeaderFromHeight(
-                        bid.initiate_tx.chain_height
-                    )
-                    chain_b_block_header = ci_to.getBlockHeaderAt(
-                        chain_a_block_header["time"]
-                    )
-                    self.setLastHeightCheckedStart(
-                        coin_to, chain_b_block_header["height"], cursor
-                    )
+                self.setLastHeightCheckedStart(
+                    coin_to, bid.chain_b_height_start, cursor
+                )
                 self.addWatchedScript(
                     coin_to,
                     bid.bid_id,
@@ -8835,15 +8821,7 @@ class BasicSwap(BaseApp, BSXNetwork, Onion, UIApp):
             )
             ci = self.ci(offer.coin_to)
             if ci.watch_blocks_for_scripts() is True:
-                chain_a_block_header = self.ci(
-                    offer.coin_from
-                ).getBlockHeaderFromHeight(bid.initiate_tx.chain_height)
-                chain_b_block_header = self.ci(offer.coin_to).getBlockHeaderAt(
-                    chain_a_block_header["time"]
-                )
-                self.setLastHeightCheckedStart(
-                    offer.coin_to, chain_b_block_header["height"]
-                )
+                self.setLastHeightCheckedStart(offer.coin_to, bid.chain_b_height_start)
                 self.addWatchedScript(
                     offer.coin_to,
                     bid_id,
@@ -9780,19 +9758,9 @@ class BasicSwap(BaseApp, BSXNetwork, Onion, UIApp):
                         )
                         # bid.setState(BidStates.SWAP_DELAYING)
                     elif ci_to.watch_blocks_for_scripts():
-                        chain_a_block_header = ci_from.getBlockHeaderFromHeight(
-                            bid.xmr_a_lock_tx.chain_height
-                        )
-                        block_time = chain_a_block_header["time"]
-                        chain_b_block_header = ci_to.getBlockHeaderAt(block_time)
-                        self.log.debug(
-                            "chain a block_time {}, chain b block height {}".format(
-                                block_time, chain_b_block_header["height"]
-                            )
-                        )
                         dest_script = ci_to.getPkDest(xmr_swap.pkbs)
                         self.setLastHeightCheckedStart(
-                            ci_to.coin_type(), chain_b_block_header["height"], cursor
+                            ci_to.coin_type(), bid.chain_b_height_start, cursor
                         )
                         self.addWatchedScript(
                             ci_to.coin_type(),
