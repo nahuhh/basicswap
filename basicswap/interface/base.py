@@ -69,10 +69,6 @@ class CoinInterface:
         return vout.nValue
 
     @staticmethod
-    def setVoutValue(vout, value) -> None:
-        vout.nValue = value
-
-    @staticmethod
     def getVoutScriptPubKey(vout) -> bytes:
         return vout.scriptPubKey
 
