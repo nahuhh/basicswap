@@ -83,16 +83,22 @@ def format_wallet_data(swap_client, ci, w):
 
     if ci.coin_type() == Coins.PART:
         wf["stealth_address"] = w.get("stealth_address", "?")
-        wf["blind_balance"] = w.get("blind_balance", "?")
-        if "blind_unconfirmed" in w and float(w["blind_unconfirmed"]) > 0.0:
-            wf["blind_unconfirmed"] = w["blind_unconfirmed"]
-        wf["anon_balance"] = w.get("anon_balance", "?")
-        if "anon_pending" in w and float(w["anon_pending"]) > 0.0:
-            wf["anon_pending"] = w["anon_pending"]
+        for field in ("blind_balance", "anon_balance"):
+            wf[field] = (
+                ci.format_amount(w[field], conv_int=True, r=1) if field in w else "?"
+            )
+        for field in ("blind_unconfirmed", "anon_pending"):
+            if field in w and float(w[field]) > 0.0:
+                wf[field] = ci.format_amount(w[field], conv_int=True, r=1)
     elif ci.coin_type() == Coins.LTC:
         wf["mweb_address"] = w.get("mweb_address", "?")
-        wf["mweb_balance"] = w.get("mweb_balance", "?")
-        wf["mweb_pending"] = w.get("mweb_pending", "?")
+        wf["mweb_balance"] = (
+            ci.format_amount(w["mweb_balance"], conv_int=True, r=1)
+            if "mweb_balance" in w
+            else "?"
+        )
+        if "mweb_pending" in w and float(w["mweb_pending"]) > 0.0:
+            wf["mweb_pending"] = ci.format_amount(w["mweb_pending"], conv_int=True, r=1)
     elif ci.coin_type() == Coins.FIRO:
         wf["spark_address"] = w.get("spark_address", "?")
         wf["spark_balance"] = w.get("spark_balance", "?")
