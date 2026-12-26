@@ -8,6 +8,7 @@
 import traceback
 
 from .util import (
+    displayBalance,
     get_data_entry,
     have_data_entry,
     checkAddressesOwned,
@@ -44,7 +45,7 @@ def format_wallet_data(swap_client, ci, w):
         "ticker": ci.ticker_mainnet(),
         "symbol": ci.display_ticker(),
         "cid": str(int(coin_id)),
-        "balance": w.get("balance", "?"),
+        "balance": displayBalance(ci, w) if "balance" in w else "?",
         "blocks": w.get("blocks", "?"),
         "synced": w.get("synced", "?"),
         "expected_seed": w.get("expected_seed", "?"),
@@ -77,9 +78,6 @@ def format_wallet_data(swap_client, ci, w):
         pending += ci.make_int(w["immature"])
     if pending > 0.0:
         wf["pending"] = ci.format_amount(pending)
-
-    if "unconfirmed" in w and float(w["unconfirmed"]) < 0.0:
-        wf["pending_out"] = ci.format_amount(abs(ci.make_int(w["unconfirmed"])))
 
     if ci.coin_type() == Coins.PART:
         wf["stealth_address"] = w.get("stealth_address", "?")

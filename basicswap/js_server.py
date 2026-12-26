@@ -43,6 +43,7 @@ from .ui.util import (
     getCoinType,
     inputAmount,
     describeBid,
+    displayBalance,
     setCoinFilter,
     get_data_entry,
     get_data_entry_or,
@@ -187,13 +188,7 @@ def js_walletbalances(self, url_split, post_string, is_json) -> bytes:
                 if k in wallets:
                     w = wallets[k]
                     if "balance" in w and "error" not in w and "no_data" not in w:
-                        raw_balance = w["balance"]
-                        if isinstance(raw_balance, float):
-                            balance = f"{raw_balance:.8f}".rstrip("0").rstrip(".")
-                        elif isinstance(raw_balance, int):
-                            balance = str(raw_balance)
-                        else:
-                            balance = raw_balance
+                        balance = displayBalance(swap_client.ci(k), w)
 
                 pending = "0.0"
                 if k in wallets:
