@@ -1205,81 +1205,80 @@ def process_offers(args, config, script_state) -> None:
         template_fixed_remaining = None
         template_in_flight = 0.0
         template_in_flight_unsent = 0.0
-        if template_offer_mode in ("one_time", "fixed_total"):
-            tracking_states = script_state.setdefault("template_tracking", {})
-            template_tracking = tracking_states.setdefault(
-                offer_template["id"], {"exhausted": False, "sold_by_offer": {}}
-            )
-            if template_tracking.get("exhausted"):
-                if args.debug:
-                    print(
-                        f"Template {offer_template['name']} exhausted "
-                        f"({template_offer_mode}), not reposting"
-                    )
-                continue
-
-            sold_by_offer = template_tracking.setdefault("sold_by_offer", {})
-            sold_by_offer_snapshot = dict(sold_by_offer)
-            settled_offers = set(template_tracking.get("settled", []))
-            num_settled = len(settled_offers)
-            template_exhausted = False
-            for prev_offer in prev_template_offers:
-                prev_offer_id = prev_offer.get("offer_id")
-                if not prev_offer_id or prev_offer_id in settled_offers:
-                    continue
-                try:
-                    offer_info = read_json_api(f"sentoffers/{prev_offer_id}")
-                    if isinstance(offer_info, list) and offer_info:
-                        offer_info = offer_info[0]
-                    if not isinstance(offer_info, dict):
-                        continue
-                    filled_str = offer_info.get("tracking_filled_amount")
-                    if filled_str is not None:
-                        sold_by_offer[prev_offer_id] = float(filled_str)
-                    offer_in_flight = float(
-                        offer_info.get("tracking_in_flight_amount", 0)
-                    )
-                    template_in_flight += offer_in_flight
-                    template_in_flight_unsent += float(
-                        offer_info.get("tracking_in_flight_unsent_amount", 0)
-                    )
-                    if offer_in_flight == 0 and (
-                        offer_info.get("is_expired") or offer_info.get("is_revoked")
-                    ):
-                        settled_offers.add(prev_offer_id)
-                    if template_offer_mode == "one_time" and offer_info.get(
-                        "tracking_exhausted"
-                    ):
-                        template_exhausted = True
-                except Exception as e:
-                    if args.debug:
-                        print(f"Error checking exhaustion for {prev_offer_id}: {e}")
-
-            if len(settled_offers) != num_settled:
-                template_tracking["settled"] = sorted(settled_offers)
-            if (
-                sold_by_offer != sold_by_offer_snapshot
-                or len(settled_offers) != num_settled
-            ):
-                write_state(args.statefile, script_state)
-
-            total_sold = round(sum(sold_by_offer.values()), 8)
-            if template_offer_mode == "fixed_total":
-                total_to_sell = float(
-                    offer_template.get("total_to_sell", offer_template["amount"])
-                )
-                template_fixed_remaining = round(
-                    total_to_sell - total_sold - template_in_flight, 8
-                )
-
-            if template_exhausted:
-                template_tracking["exhausted"] = True
-                write_state(args.statefile, script_state)
+        tracking_states = script_state.setdefault("template_tracking", {})
+        template_tracking = tracking_states.setdefault(
+            offer_template["id"], {"exhausted": False, "sold_by_offer": {}}
+        )
+        if template_offer_mode in ("one_time", "fixed_total") and template_tracking.get(
+            "exhausted"
+        ):
+            if args.debug:
                 print(
                     f"Template {offer_template['name']} exhausted "
                     f"({template_offer_mode}), not reposting"
                 )
+            continue
+
+        sold_by_offer = template_tracking.setdefault("sold_by_offer", {})
+        sold_by_offer_snapshot = dict(sold_by_offer)
+        settled_offers = set(template_tracking.get("settled", []))
+        num_settled = len(settled_offers)
+        template_exhausted = False
+        for prev_offer in prev_template_offers:
+            prev_offer_id = prev_offer.get("offer_id")
+            if not prev_offer_id or prev_offer_id in settled_offers:
                 continue
+            try:
+                offer_info = read_json_api(f"sentoffers/{prev_offer_id}")
+                if isinstance(offer_info, list) and offer_info:
+                    offer_info = offer_info[0]
+                if not isinstance(offer_info, dict):
+                    continue
+                filled_str = offer_info.get("tracking_filled_amount")
+                if filled_str is not None:
+                    sold_by_offer[prev_offer_id] = float(filled_str)
+                offer_in_flight = float(offer_info.get("tracking_in_flight_amount", 0))
+                template_in_flight += offer_in_flight
+                template_in_flight_unsent += float(
+                    offer_info.get("tracking_in_flight_unsent_amount", 0)
+                )
+                if offer_in_flight == 0 and (
+                    offer_info.get("is_expired") or offer_info.get("is_revoked")
+                ):
+                    settled_offers.add(prev_offer_id)
+                if template_offer_mode == "one_time" and offer_info.get(
+                    "tracking_exhausted"
+                ):
+                    template_exhausted = True
+            except Exception as e:
+                if args.debug:
+                    print(f"Error checking tracking for {prev_offer_id}: {e}")
+
+        if len(settled_offers) != num_settled:
+            template_tracking["settled"] = sorted(settled_offers)
+        if (
+            sold_by_offer != sold_by_offer_snapshot
+            or len(settled_offers) != num_settled
+        ):
+            write_state(args.statefile, script_state)
+
+        total_sold = round(sum(sold_by_offer.values()), 8)
+        if template_offer_mode == "fixed_total":
+            total_to_sell = float(
+                offer_template.get("total_to_sell", offer_template["amount"])
+            )
+            template_fixed_remaining = round(
+                total_to_sell - total_sold - template_in_flight, 8
+            )
+
+        if template_exhausted:
+            template_tracking["exhausted"] = True
+            write_state(args.statefile, script_state)
+            print(
+                f"Template {offer_template['name']} exhausted "
+                f"({template_offer_mode}), not reposting"
+            )
+            continue
 
         template_offer_ids = set()
         for prev_offer in prev_template_offers:
