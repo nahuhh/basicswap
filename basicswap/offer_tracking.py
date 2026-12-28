@@ -8,8 +8,8 @@ import time
 
 from enum import IntEnum
 
-from .basicswap_util import ActionTypes, BidStates
-from .db import OfferTracking
+from .basicswap_util import ActionTypes, BidStates, EventLogTypes
+from .db import Concepts, OfferTracking
 
 # Accepted, but the counterparty can still walk away without committing anything.
 NEGOTIATING_STATES = (
@@ -22,6 +22,13 @@ ACCEPT_ACTION_TYPES = (
     ActionTypes.ACCEPT_BID,
     ActionTypes.ACCEPT_XMR_BID,
     ActionTypes.ACCEPT_AS_REV_BID,
+)
+
+OWN_LOCK_SENT_EVENTS = (
+    EventLogTypes.LOCK_TX_A_PUBLISHED,
+    EventLogTypes.LOCK_TX_B_PUBLISHED,
+    EventLogTypes.ITX_PUBLISHED,
+    EventLogTypes.EVM_LOCK_TX_SENT,
 )
 
 
@@ -164,7 +171,12 @@ def get_offer_tracking(self, offer_id: bytes, cursor):
 
 
 def offer_in_flight_amount(
-    cursor, offer_id: bytes, accept_action_types, exclude_bid_id=None, reverse_bid=False
+    cursor,
+    offer_id: bytes,
+    accept_action_types,
+    exclude_bid_id=None,
+    reverse_bid=False,
+    lock_unsent_only=False,
 ) -> int:
     action_type_params = {}
     action_placeholders = []
@@ -175,13 +187,17 @@ def offer_in_flight_amount(
     action_in = ", ".join(action_placeholders) if action_placeholders else "NULL"
 
     amount_col = "bids.amount_to" if reverse_bid else "bids.amount"
+    unsent_filter = ""
+    if lock_unsent_only:
+        sent_in = ", ".join(str(int(e)) for e in OWN_LOCK_SENT_EVENTS)
+        unsent_filter = f" AND NOT EXISTS(SELECT 1 FROM eventlog WHERE eventlog.linked_type = {int(Concepts.BID)} AND eventlog.linked_id = bids.bid_id AND eventlog.event_type IN ({sent_in}))"
     query = f"""SELECT bids.bid_id, {amount_col} FROM bids
            JOIN bidstates ON bidstates.state_id = bids.state AND bidstates.in_progress > 0
-           WHERE bids.active_ind = 1 AND bids.offer_id = :offer_id
+           WHERE bids.active_ind = 1 AND bids.offer_id = :offer_id{unsent_filter}
            UNION
            SELECT bids.bid_id, {amount_col} FROM bids
            JOIN actions ON actions.linked_id = bids.bid_id AND actions.active_ind = 1 AND actions.action_type IN ({action_in})
-           WHERE bids.active_ind = 1 AND bids.offer_id = :offer_id
+           WHERE bids.active_ind = 1 AND bids.offer_id = :offer_id{unsent_filter}
         """
     params = {"offer_id": offer_id}
     params.update(action_type_params)

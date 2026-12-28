@@ -5105,6 +5105,9 @@ class BasicSwap(BaseApp, BSXNetwork, Onion, UIApp):
             if row is None:
                 return None
             in_flight: int = self.getOfferInFlightAmount(offer, use_cursor)
+            in_flight_unsent: int = self.getOfferInFlightAmount(
+                offer, use_cursor, lock_unsent_only=True
+            )
             remaining = offer_tracking_remaining(row, in_flight)
             exhausted = offer_tracking_is_exhausted(row, in_flight)
             return {
@@ -5117,6 +5120,7 @@ class BasicSwap(BaseApp, BSXNetwork, Onion, UIApp):
                 "max_fills": int(row.max_fills or 0),
                 "min_wallet_reserve": int(row.min_wallet_reserve or 0),
                 "in_flight_amount": int(in_flight),
+                "in_flight_unsent_amount": int(in_flight_unsent),
                 "remaining": None if remaining is None else int(remaining),
                 "exhausted": bool(exhausted),
             }
@@ -5142,8 +5146,10 @@ class BasicSwap(BaseApp, BSXNetwork, Onion, UIApp):
         except Exception as e:
             self.log.warning(f"Wallet floor check unavailable: {e}")
             return
-        in_flight: int = self.getOfferInFlightAmount(offer, cursor, exclude_bid_id)
-        if balance - in_flight - int(bid_amount) < floor:
+        in_flight_unsent: int = self.getOfferInFlightAmount(
+            offer, cursor, exclude_bid_id, lock_unsent_only=True
+        )
+        if balance - in_flight_unsent - int(bid_amount) < floor:
             raise ValueError("Bid would take wallet below the offer's reserve floor")
 
     def reconcileOfferTracking(self) -> None:
@@ -13207,7 +13213,9 @@ class BasicSwap(BaseApp, BSXNetwork, Onion, UIApp):
             total_value += amount
         return bids, total_value
 
-    def getOfferInFlightAmount(self, offer, cursor, exclude_bid_id=None) -> int:
+    def getOfferInFlightAmount(
+        self, offer, cursor, exclude_bid_id=None, lock_unsent_only=False
+    ) -> int:
         """Total amount of accepted-but-not-completed bids for offer."""
         return offer_in_flight_amount(
             cursor,
@@ -13219,6 +13227,7 @@ class BasicSwap(BaseApp, BSXNetwork, Onion, UIApp):
             ),
             exclude_bid_id,
             reverse_bid=self.is_reverse_ads_bid(offer.coin_from, offer.coin_to),
+            lock_unsent_only=lock_unsent_only,
         )
 
     def evaluateKnownIdentityForAutoAccept(self, strategy, identity_stats) -> bool:

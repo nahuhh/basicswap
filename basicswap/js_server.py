@@ -586,6 +586,9 @@ def js_offers(self, url_split, post_string, is_json, sent=False) -> bytes:
             offer_data["tracking_in_flight_amount"] = ci_from.format_amount(
                 tracking["in_flight_amount"]
             )
+            offer_data["tracking_in_flight_unsent_amount"] = ci_from.format_amount(
+                tracking["in_flight_unsent_amount"]
+            )
             if tracking["remaining"] is not None:
                 offer_data["tracking_remaining"] = ci_from.format_amount(
                     tracking["remaining"]

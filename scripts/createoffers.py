@@ -1204,6 +1204,7 @@ def process_offers(args, config, script_state) -> None:
         template_offer_mode = offer_template.get("offer_mode", "standing")
         template_fixed_remaining = None
         template_in_flight = 0.0
+        template_in_flight_unsent = 0.0
         if template_offer_mode in ("one_time", "fixed_total"):
             tracking_states = script_state.setdefault("template_tracking", {})
             template_tracking = tracking_states.setdefault(
@@ -1239,6 +1240,9 @@ def process_offers(args, config, script_state) -> None:
                         offer_info.get("tracking_in_flight_amount", 0)
                     )
                     template_in_flight += offer_in_flight
+                    template_in_flight_unsent += float(
+                        offer_info.get("tracking_in_flight_unsent_amount", 0)
+                    )
                     if offer_in_flight == 0 and (
                         offer_info.get("is_expired") or offer_info.get("is_revoked")
                     ):
@@ -1433,7 +1437,7 @@ def process_offers(args, config, script_state) -> None:
             min_wallet_from_amount: float = max(
                 float(offer_template["min_coin_from_amt"]), fee_reserve
             )
-            spendable_balance: float = wallet_balance - template_in_flight
+            spendable_balance: float = wallet_balance - template_in_flight_unsent
 
             min_viable_amount: float = min(min_offer_amount, offer_ceiling)
 
