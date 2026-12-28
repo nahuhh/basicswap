@@ -1219,10 +1219,12 @@ def process_offers(args, config, script_state) -> None:
 
             sold_by_offer = template_tracking.setdefault("sold_by_offer", {})
             sold_by_offer_snapshot = dict(sold_by_offer)
+            settled_offers = set(template_tracking.get("settled", []))
+            num_settled = len(settled_offers)
             template_exhausted = False
             for prev_offer in prev_template_offers:
                 prev_offer_id = prev_offer.get("offer_id")
-                if not prev_offer_id:
+                if not prev_offer_id or prev_offer_id in settled_offers:
                     continue
                 try:
                     offer_info = read_json_api(f"sentoffers/{prev_offer_id}")
@@ -1233,9 +1235,14 @@ def process_offers(args, config, script_state) -> None:
                     filled_str = offer_info.get("tracking_filled_amount")
                     if filled_str is not None:
                         sold_by_offer[prev_offer_id] = float(filled_str)
-                    template_in_flight += float(
+                    offer_in_flight = float(
                         offer_info.get("tracking_in_flight_amount", 0)
                     )
+                    template_in_flight += offer_in_flight
+                    if offer_in_flight == 0 and (
+                        offer_info.get("is_expired") or offer_info.get("is_revoked")
+                    ):
+                        settled_offers.add(prev_offer_id)
                     if template_offer_mode == "one_time" and offer_info.get(
                         "tracking_exhausted"
                     ):
@@ -1244,7 +1251,12 @@ def process_offers(args, config, script_state) -> None:
                     if args.debug:
                         print(f"Error checking exhaustion for {prev_offer_id}: {e}")
 
-            if sold_by_offer != sold_by_offer_snapshot:
+            if len(settled_offers) != num_settled:
+                template_tracking["settled"] = sorted(settled_offers)
+            if (
+                sold_by_offer != sold_by_offer_snapshot
+                or len(settled_offers) != num_settled
+            ):
                 write_state(args.statefile, script_state)
 
             total_sold = round(sum(sold_by_offer.values()), 8)
